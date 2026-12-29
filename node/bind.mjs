@@ -28,11 +28,13 @@ async function main() {
     console.error("CT_API_KEY, MAKEFUN_ACCOUNT_ID, PREDICTED_AGENT_ID, PREDICTED_AGENT_HANDLE required");
     process.exit(2);
   }
+  // No position_effect: the entry_link checker strips that field
+  // before hashing, so carrying it breaks receipt body_hash.
   const order = {
     client_order_id: bindNonce(SLUG, accountId, agentId),
     symbol: "BTC-USD", asset_class: "crypto", side: "buy", type: "limit",
     time_in_force: "gtc", qty: "0.001", limit_price: "5000",
-    position_effect: "open", extended_hours: false,
+    extended_hours: false,
   };
   const res = await fetch(`${API}/v1/orders`, {
     method: "POST",
