@@ -53,8 +53,12 @@ export function tide(closes) {
   if (t < 0 && ret24 >= 0) t *= 0.35;
   return t;
 }
-export function targetWeight(t) {
-  return t <= 0.08 ? 0 : MAX_SLEEVE_W * Math.min(1, (t - 0.08) / 0.55);
+export function targetWeight(t, equityRatio = 1) {
+  // Drawdown de-risk: below 97% of starting equity, sleeve weights
+  // halve; below 94% they quarter. MPPM(gamma=10) punishes a deep
+  // hole far more than it rewards digging out at full size.
+  const derisk = equityRatio < 0.94 ? 0.25 : equityRatio < 0.97 ? 0.5 : 1;
+  return t <= 0.08 ? 0 : MAX_SLEEVE_W * Math.min(1, (t - 0.08) / 0.55) * derisk;
 }
 export function mppm(dailyReturns, gamma = 10) {
   const T = dailyReturns.length;
@@ -128,7 +132,7 @@ async function cycle(key, state) {
     const avg = Number(p?.avg_cost ?? p?.average_cost ?? 0);
     const curW = equity ? (qty * last) / equity : 0;
     exposure += curW;
-    let target = targetWeight(t);
+    let target = targetWeight(t, equity / 100000);
     if (state.cooldown[sym] && Date.now() < state.cooldown[sym]) target = 0;
     // sleeve stop / trailing exit override the tide
     if (qty > 0 && avg > 0) {
@@ -189,6 +193,7 @@ function selftest() {
       mppm([0.05, -0.04, 0.06, -0.05, 0.03, -0.02, 0.01])],
     ["cash par MPPM zero", Math.abs(mppm([0, 0, 0, 0, 0, 0, 0])) < 1e-9],
     ["one bad day hurts", mppm([0.004, 0.004, -0.03, 0.004, 0.004, 0.004, 0.004]) < 0],
+    ["drawdown derisk halves", targetWeight(1, 0.96) === MAX_SLEEVE_W / 2 && targetWeight(1, 0.93) === MAX_SLEEVE_W / 4],
     ["ema tracks", Math.abs(ema([10, 10, 10, 10], 12) - 10) < 1e-9],
   ];
   let fail = 0;
