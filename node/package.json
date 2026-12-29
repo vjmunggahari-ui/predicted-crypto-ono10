@@ -1,0 +1,2 @@
+{ "name": "tidepool-crypto-desk", "private": true, "type": "module",
+  "scripts": { "bot": "node bot.mjs", "selftest": "node bot.mjs --selftest" } }
